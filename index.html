@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Ordenar ruta de reparto</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>
+:root{--tinta:#10201c;--suave:#50625d;--fondo:#f1f4f3;--linea:#c9d3d0;--ruta:#006b52;--aviso:#8a4b00;--avisof:#fff0d6;--camion:#ffb81c;--noche:#0d2b25}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{font:1.06rem/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tinta);background:var(--fondo)}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #e08a00;outline-offset:2px}
+h1{font-size:1.65rem;line-height:1.15;letter-spacing:-.02em}
+h2{font-size:1.15rem}
+.caja{width:min(640px,100%);margin:auto;padding:1.4rem 1.1rem 3rem}
+label{display:block;font-weight:650;margin:1.2rem 0 .35rem}
+.ayuda{color:var(--suave);font-size:.95rem}
+textarea,input,select{width:100%;padding:.75rem .85rem;border:1.5px solid #7d8d88;border-radius:8px;background:#fff}
+textarea{min-height:230px;resize:vertical;line-height:1.6}
+.b{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:.6rem 1.1rem;border-radius:8px;border:1.5px solid var(--tinta);background:#fff;font-weight:650;text-decoration:none;color:var(--tinta);cursor:pointer}
+.b.p{background:var(--ruta);border-color:var(--ruta);color:#fff}
+.b:disabled{opacity:.55;cursor:wait}
+.ancho{width:100%;margin-top:1.3rem;font-size:1.12rem}
+#aviso{margin-top:1rem;padding:.8rem 1rem;border-radius:8px;background:var(--avisof);color:var(--aviso)}
+#prog{margin-top:1rem;font-weight:600}
+#ruta{display:grid;grid-template-columns:minmax(380px,480px) 1fr;height:100dvh}
+#panel{overflow:auto;padding:1.1rem}
+#mapa{height:100%;z-index:0;background:#dfe6e4}
+.cab{display:flex;justify-content:space-between;align-items:start;gap:1rem}
+.res{color:var(--suave);margin-top:.2rem}
+.modo{display:grid;grid-template-columns:1fr 1fr;margin:1rem 0;border:1.5px solid var(--tinta);border-radius:8px;overflow:hidden}
+.modo button{border:0;background:#fff;min-height:48px;cursor:pointer;font-weight:650}
+.modo [aria-pressed=true]{background:var(--tinta);color:#fff}
+.fila{display:flex;gap:.6rem;flex-wrap:wrap}.fila .b{flex:1}
+ol{list-style:none;padding:0;margin-top:1rem}
+li{background:#fff;border:1px solid var(--linea);border-radius:8px;padding:.9rem;margin-bottom:.6rem}
+li.sig{border:2.5px solid var(--ruta)}
+.dir{display:grid;grid-template-columns:38px 1fr auto;gap:.75rem;align-items:start}
+.num{width:36px;height:36px;border-radius:50%;background:var(--tinta);color:#fff;display:grid;place-items:center;font-weight:700}
+.sig .num{background:var(--ruta)}
+.dir b{overflow-wrap:anywhere}.det{color:var(--suave);font-size:.93rem}
+.dist{font-variant-numeric:tabular-nums;font-weight:650;white-space:nowrap}
+.duda{color:var(--aviso);font-size:.95rem;margin-top:.3rem}
+li .fila{margin-top:.8rem}
+li.mal{background:var(--avisof);border-color:#d79a3d}
+.enl{background:none;border:0;text-decoration:underline;cursor:pointer;padding:.7rem 0;min-height:44px}
+.hecha{opacity:.72}.hecha b{text-decoration:line-through}
+.pin{border-radius:50%;background:var(--tinta);color:#fff;border:2px solid #fff;font:700 13px/26px system-ui;text-align:center;box-shadow:0 1px 5px #0008}
+.pin.s{background:var(--ruta)}
+.yo{background:var(--camion);border:3px solid var(--noche);border-radius:50%;box-shadow:0 2px 8px #0009;display:grid;place-items:center}.yo svg{width:36px;height:26px}
+.portada{background:var(--noche);color:#fff;padding:1.6rem 1.1rem 0;overflow:hidden}
+.portada>*{width:min(604px,100%);margin-inline:auto}
+.portada h1{font-size:clamp(1.9rem,8vw,2.7rem);font-weight:800;text-wrap:balance}
+.portada p{color:#cfe3dc;margin-top:.5rem}
+.via{position:relative;height:74px;--p:0}
+.via::after{content:"";position:absolute;left:-100vw;right:-100vw;bottom:0;height:16px;background:repeating-linear-gradient(90deg,#fff 0 22px,#0000 22px 44px) center/44px 3px repeat-x #3c4a46}
+.via svg{position:absolute;z-index:1;bottom:9px;width:78px;height:56px;left:calc((100% - 78px)*var(--p));transition:left .5s ease-out}
+.fotos-b{display:grid;grid-template-columns:1.5fr 1fr;gap:.6rem}.fotos-b .b{min-height:64px}
+.b.cam{background:var(--camion);border-color:var(--camion);font-size:1.12rem;gap:.6rem}.b.cam svg{width:28px;height:28px;flex:none}
+#fotos{display:grid;gap:.6rem}.foto{display:grid;grid-template-columns:84px 1fr;gap:.9rem;align-items:center;background:#fff;border:1px solid var(--linea);border-radius:8px;padding:.6rem;margin-top:.8rem}
+.foto img{width:84px;height:104px;object-fit:cover;border-radius:4px;display:block}.foto .enl{margin-right:1rem;padding:.4rem 0}
+#dudosas li{display:flex;justify-content:space-between;align-items:center;gap:.8rem;overflow-wrap:anywhere;font-size:.95rem}
+.acc{margin-top:1rem}.acc .b{font-size:1.12rem;font-weight:750;gap:.55rem;min-height:54px;white-space:nowrap;border-width:2px}.acc svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}.acc .nv{background:var(--camion);border-color:var(--camion)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;margin:1rem -1.1rem 0;border-bottom:1.5px solid var(--linea)}
+.tabs button{background:none;border:0;border-bottom:4px solid transparent;min-height:52px;font-weight:650;color:var(--suave);cursor:pointer}
+.tabs [aria-selected=true]{color:var(--tinta);border-color:var(--ruta)}
+#panel .via{background:var(--noche);margin:-1.1rem -1.1rem 1rem;height:66px;padding:0 1.1rem;overflow:hidden}#panel .via svg{left:calc(1.1rem + (100% - 78px - 2.2rem)*var(--p))}
+.orig{display:grid;grid-template-columns:2.2rem 1fr auto;gap:.6rem;align-items:baseline;padding:.75rem .9rem}.orig>span:first-child{color:var(--suave);font-variant-numeric:tabular-nums}.orig>span:last-child{font-weight:650;white-space:nowrap}
+#tiras{display:flex;gap:.6rem;overflow:auto;margin-top:1rem}#tiras img{height:170px;border-radius:6px;border:1px solid var(--linea);display:block}
+@media(max-width:820px){#ruta{display:flex;flex-direction:column;height:auto}#mapa{height:42dvh;order:-1}#panel{overflow:visible}}
+@media(prefers-reduced-motion:reduce){.via svg{transition:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="camion" viewBox="0 0 78 56"><path fill="#fff" stroke="#0d2b25" stroke-width="3" stroke-linejoin="round" d="M3 6h44v36H3z"/><path fill="#006b52" d="M4.500 25h41v7h-41z"/><path fill="#ffb81c" stroke="#0d2b25" stroke-width="3" stroke-linejoin="round" d="M47 16h15l12 13v13H47z"/><path fill="#bfe6f2" stroke="#0d2b25" stroke-width="2.500" stroke-linejoin="round" d="M53 21h7l7.500 8.500H53z"/><g fill="#10201c" stroke="#fff" stroke-width="3"><circle cx="17" cy="44" r="8"/><circle cx="60" cy="44" r="8"/></g></symbol></svg>
+<main id="entrada">
+<div class="portada"><h1>De la hoja a la ruta</h1><p>Haz una foto al listado y te ordeno las paradas.</p><div class="via" id="viaE"><svg aria-hidden="true"><use href="#camion"/></svg></div></div>
+<div class="caja"><form id="form">
+<div class="fotos-b"><button type="button" class="b cam" id="bCam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>Hacer foto</button><button type="button" class="b" id="bGal">Elegir foto</button></div>
+<input type="file" id="fCam" accept="image/*" capture="environment" hidden><input type="file" id="fGal" accept="image/*" multiple hidden>
+<p class="ayuda" style="margin-top:.6rem">La foto se lee en tu dispositivo: no se envía ni se guarda. Ponla recta, con luz y que se vea la hoja entera.</p>
+<p id="prog" role="status" hidden></p><div id="fotos"></div>
+<label for="lista" id="tLista">Listado</label>
+<textarea id="lista" required spellcheck="false" placeholder="Aquí saldrán las calles de la foto.&#10;También puedes escribirlas, una por línea:&#10;Calle de Alcalá 50"></textarea>
+<p class="ayuda">Compáralo con la hoja antes de seguir. Si una parada es de otro pueblo, ponlo tras una coma: Calle Madrid 10, Getafe.</p>
+<details id="dDud" hidden><summary class="enl" id="tDud"></summary><ol id="dudosas"></ol></details>
+<label for="ciudad">Ciudad o municipio</label>
+<input id="ciudad" required autocomplete="address-level2" placeholder="Madrid">
+<label for="salida">¿Sales desde otro sitio? (opcional)</label>
+<input id="salida" placeholder="Dirección de la nave o almacén">
+<p class="ayuda">Déjalo vacío para salir desde tu ubicación.</p>
+<button class="b p ancho" id="gps" type="submit">Ordenar la ruta</button>
+</form><p id="aviso" role="alert" hidden></p></div>
+</main>
+<main id="ruta" hidden>
+<section id="panel">
+<div class="via" id="viaR"><svg aria-hidden="true"><use href="#camion"/></svg></div>
+<div class="cab"><div><h1 id="tit"></h1><p class="res" id="res"></p></div></div>
+<div class="fila acc"><button class="b" id="editar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg>Editar lista</button><button class="b nv" id="nueva"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM12.500 11v6M9.500 14h6"/></svg>Hoja nueva</button></div>
+<div class="tabs" role="tablist"><button role="tab" id="tOrd" aria-controls="pOrd"></button><button role="tab" id="tHoja" aria-controls="pHoja"></button></div>
+<div id="pHoja" role="tabpanel" aria-labelledby="tHoja" hidden><div id="tiras"></div><ol id="orig"></ol></div>
+<div id="pOrd" role="tabpanel" aria-labelledby="tOrd">
+<div class="modo" role="group" aria-label="Orden"><button id="mRuta">Mejor ruta</button><button id="mCerca">Más cercanas</button></div>
+<div class="fila"><button class="b" id="re">Reordenar desde aquí</button></div>
+<p id="aviso2" role="status" class="duda"></p>
+<div id="malas"></div><ol id="pend"></ol>
+<details id="dh" hidden><summary class="enl" id="th"></summary><ol id="hechas"></ol></details></div>
+<p class="ayuda">Mapa y direcciones: IGN y CartoCiudad. Tiempos: OSRM y OpenStreetMap, sin tráfico en directo. Los tramos cortos se calculan a pie.</p>
+</section><div id="mapa" aria-label="Mapa de la ruta"></div>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+const $=i=>document.getElementById(i),API='https://www.cartociudad.es/geocoder/api/geocoder/',OSRM='https://router.project-osrm.org/',MAX=99;
+let E={ciudad:'',texto:'',modo:'ruta',origen:null,paradas:[]},mapa,capa,yo,pos=null,ojo=null,ficha='ord',vuelta=0;
+const guardar=()=>{try{localStorage.setItem('ruta-reparto',JSON.stringify(E))}catch{}};
+
+/* ---------- Leer direcciones ---------- */
+const norm=s=>(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+const VACIAS=new Set('calle c cl avenida avda av avd plaza pza pl plza paseo pso po carretera ctra cr camino cno ronda travesia trva poligono pol de del la las el los y rua num numero n'.split(' '));
+const clave=s=>norm(s).split(' ').filter(t=>t&&!VACIAS.has(t)&&!/^\d+$/.test(t));
+const TIPOS=[[/^c\s*[\/.]\s*|^cl\.?\s+|^c\s+/i,'Calle '],[/^(avda|avd|av)\b\.?\s*/i,'Avenida '],[/^(plza|pza|pl)\b\.?\s*/i,'Plaza '],[/^(pso|p[ºo])\b\.?\s*/i,'Paseo '],[/^(ctra|cr)\b\.?\s*/i,'Carretera ']];
+function leer(linea,ciudad){
+  let s=linea.replace(/^\s*(\d+\s*[.)]\s+|[-•*]\s*)/,'').trim(),cp=(s.match(/\b(\d{5})\b/)||[])[1]||'',muni=ciudad;
+  if(cp){const[a,d]=s.split(cp);s=a;const m=d.replace(/^[\s,;-]+/,'').split(/[,(]/)[0].trim();if(m)muni=m}
+  const trozos=s.split(',').map(x=>x.trim()).filter(Boolean);
+  if(!cp&&trozos.length>1){const u=trozos.at(-1);if(!/\d/.test(u)&&!/^(bajo|bj|izq|dcha|dch|local|portal|s\/?n|atico|ático|esc|piso|puerta)/i.test(u)&&norm(u).length>2)muni=trozos.pop()}
+  s=trozos.join(', ');for(const[r,t]of TIPOS)if(r.test(s)){s=s.replace(r,t);break}
+  let m=s.match(/^(.*?\p{L}[^,\d]*?)[\s,]+(?:n[ºo°.]*\s*|núm\.?\s*)?(\d{1,4})(?!\d)(?!\s+de\s)/iu);
+  if(!m)m=s.match(/^(.*\d+\s+de\s+[^,\d]+?)[\s,]+(\d{1,4})(?!\d)/i);
+  return{calle:(m?m[1]:trozos.length?s.split(',')[0]:s).trim(),num:m?+m[2]:null,cp,muni};
+}
+
+/* ---------- Leer la foto (en el dispositivo) ---------- */
+const VIA=/(?:^|[^\p{L}\d])((?:c\s?\/|c[7|l]?\.?(?=\s+\p{Lu})|calle|avenida|avda?\.?|av\.|plaza|plza\.?|pza\.?|pl\.|paseo|pso\.?|p[ºo°]\.?(?=\s)|carretera|ctra\.?|camino|cno\.?|ronda|rda\.?|r[úu]a|gran\s+v[ií]a|traves[ií]a|trva\.?|urbanizaci[oó]n|urb\.?|pol[ií]gono|pol\.|pasaje|cuesta|glorieta|bulevar)\s*(?=[\p{L}\d]).*)$/iu;
+function sacar(linea){
+  const m=linea.replace(/[|\[\]{}_~«»]/g,' | ').match(VIA);if(!m)return null;
+  const s=m[1].replace(/^c[7|l]?\.?\s+(?=\p{Lu})/u,'C/ ').replace(/^c\s?\/\s*/i,'C/ ');
+  let a=s.match(/^([^|]*?\p{L}[^|\d]*?)[\s,|.]+(?:n[ºo°.]+\s*)?(\d{1,4})(?![\d])(?!\s+de\s)(.*)$/iu)||s.match(/^([^|]*?\d+\s+de\s+[^|\d]+?)[\s,|]+(\d{1,4})(?!\d)(.*)$/i);
+  let calle,resto;
+  if(a){calle=a[1].trim()+' '+a[2];resto=a[3];const p=resto.match(/^\s*,?\s*(\d{1,2}\s*[ºª°]\s*(?:[A-Z]\b|izq|dcha)?)/i);if(p)calle+=', '+p[1].trim()}
+  else{const b=s.match(/^([^|\d]+)(.*)$/);if(!b)return null;calle=b[1].trim();resto=b[2];if(clave(calle).join('').length<4||/direcci|destinat|poblaci|tel[eé]f/i.test(calle))return null}
+  const c=resto.match(/\b(\d{5})\b[\s|,;.-]*(\p{L}[\p{L} .'-]*)?/u);
+  return{calle:calle.replace(/\s+/g,' ').replace(/[\s,.;-]+$/,''),cp:c?c[1]:'',muni:(c?.[2]||'').replace(/\s+/g,' ').trim()};
+}
+function filas(data){ // junta los trozos de texto que están a la misma altura
+  const T=(data.blocks||[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines)).map(l=>({t:l.text.trim(),x:l.bbox.x0,y:(l.bbox.y0+l.bbox.y1)/2,h:l.bbox.y1-l.bbox.y0})).filter(l=>l.t).sort((a,b)=>a.x-b.x),R=[];
+  const hs=T.map(l=>l.h).sort((a,b)=>a-b),H=hs[hs.length>>1]||1;
+  for(const l of T){let m=null,d=H*.7;for(const f of R){const e=Math.abs(f.at(-1).y-l.y);if(e<d){d=e;m=f}}m?m.push(l):R.push([l])}
+  return R.sort((a,b)=>a[0].y-b[0].y).map(f=>f.map(l=>l.t).join(' | '));
+}
+async function preparar(file,giro){
+  let bm;try{bm=await createImageBitmap(file,{imageOrientation:'from-image'})}catch{throw Error('No se puede abrir esa imagen. Prueba con una foto en JPG o PNG.')}
+  const k=Math.min(2.5,3300/Math.max(bm.width,bm.height)),w=Math.round(bm.width*k),h=Math.round(bm.height*k),g=giro%2;
+  const c=document.createElement('canvas');c.width=g?h:w;c.height=g?w:h;const x=c.getContext('2d',{willReadFrequently:true});
+  x.translate(c.width/2,c.height/2);x.rotate(giro*Math.PI/2);x.drawImage(bm,-w/2,-h/2,w,h);x.setTransform(1,0,0,1,0,0);bm.close();
+  const t=document.createElement('canvas'),e=Math.min(1,1100/Math.max(c.width,c.height));t.width=c.width*e;t.height=c.height*e;t.getContext('2d').drawImage(c,0,0,t.width,t.height);
+  const mini=URL.createObjectURL(await new Promise(r=>t.toBlob(r,'image/jpeg',.8)));
+  // Quitar sombras: comparar cada punto con la luz de su zona
+  const p=document.createElement('canvas');p.width=Math.ceil(c.width/45);p.height=Math.ceil(c.height/45);const px=p.getContext('2d');px.imageSmoothingQuality='high';px.drawImage(c,0,0,p.width,p.height);
+  const f=document.createElement('canvas');f.width=c.width;f.height=c.height;const fx=f.getContext('2d',{willReadFrequently:true});fx.imageSmoothingQuality='high';fx.drawImage(p,0,0,c.width,c.height);
+  const I=x.getImageData(0,0,c.width,c.height),d=I.data,b=fx.getImageData(0,0,c.width,c.height).data;
+  for(let i=0;i<d.length;i+=4){const q=(d[i]*.3+d[i+1]*.59+d[i+2]*.11)/(b[i]*.3+b[i+1]*.59+b[i+2]*.11+1);d[i]=d[i+1]=d[i+2]=Math.max(0,Math.min(255,(q-.45)/.5*255))}
+  // Borrar la cuadrícula: trazos rectos mucho más largos que una letra
+  const W=c.width,H=c.height,T=Math.round(Math.max(W,H)/48),quita=new Uint8Array(W*H);
+  const pasar=(n,m,pos)=>{for(let a=0;a<n;a++){let ini=-1;for(let z=0;z<=m;z++){const o=z<m&&d[pos(a,z)*4]<165;if(o){if(ini<0)ini=z}else if(ini>=0){if(z-ini>=T)for(let y=ini;y<z;y++)quita[pos(a,y)]=1;ini=-1}}}};
+  pasar(H,W,(a,z)=>a*W+z);pasar(W,H,(a,z)=>z*W+a);
+  for(let i=0;i<quita.length;i++)if(quita[i])for(const j of[i,i-1,i+1,i-W,i+W])if(j>=0&&j<quita.length)d[j*4]=d[j*4+1]=d[j*4+2]=255;
+  x.putImageData(I,0,0);return{lienzo:c,mini};
+}
+let motor,FOTOS=[],leyendo=0;
+const avance=(p,t)=>{$('viaE').style.setProperty('--p',p);decir('prog',t)};
+async function cargarMotor(){
+  if(!window.Tesseract)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js';s.integrity='sha256-AAwn2c0N72Vfd7NscqOJwKsTeTqjHLTXqrVtCcCvvH4=';s.crossOrigin='anonymous';s.onload=ok;s.onerror=()=>{s.remove();no(Error('red'))};document.head.append(s)});
+  const w=await Tesseract.createWorker('spa',1,{logger:m=>m.status==='recognizing text'&&avance(.1+m.progress*.85,'Leyendo la hoja: '+Math.round(m.progress*100)+' %')});
+  await w.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1'});return w;
+}
+const lineas=()=>$('lista').value.split('\n').map(x=>x.trim()).filter(Boolean);
+function contar(){const n=lineas().length;$('tLista').textContent=n?'Listado ('+n+')':'Listado'}
+async function leerFoto(f){
+  leyendo++;$('gps').disabled=$('bCam').disabled=$('bGal').disabled=true;decir('aviso','');
+  try{
+    avance(.03,'Preparando la foto…');const{lienzo,mini}=await preparar(f.file,f.giro);if(f.mini)URL.revokeObjectURL(f.mini);f.mini=mini;
+    avance(.08,'Preparando la lectura. La primera vez tarda un poco más…');
+    try{motor??=cargarMotor();await motor}catch{motor=null;throw Error('No se ha podido cargar el lector de fotos. Revisa la conexión y prueba otra vez.')}
+    const{data}=await(await motor).recognize(lienzo,{rotateAuto:true},{blocks:true});
+    const L=filas(data),S=L.map(sacar),V=S.filter(Boolean);
+    if(!$('ciudad').value.trim()){const n={};V.forEach(v=>v.muni&&(n[norm(v.muni)]=(n[norm(v.muni)]||0)+1));const g=Object.entries(n).sort((a,b)=>b[1]-a[1])[0];if(g&&g[1]>=Math.max(2,V.length*.3))$('ciudad').value=g[0].replace(/(^|\s)(?!de |del |la |el |los |las )\S/g,x=>x.toUpperCase())}
+    const C=norm($('ciudad').value),junto=s=>s.replace(/ /g,''),igual=m=>norm(m).length<4||C&&(norm(m).startsWith(C)||dist1(junto(norm(m)).slice(0,junto(C).length+1),junto(C))<=2);
+    const antes=f.lineas||[],resto=lineas();antes.forEach(l=>{const i=resto.indexOf(l);if(i>=0)resto.splice(i,1)});
+    f.lineas=V.map(v=>v.calle+(igual(v.muni)?'':', '+v.cp+' '+v.muni));f.dudas=L.filter((l,i)=>!S[i]&&/\d/.test(l)&&(l.match(/\p{L}{3,}/gu)||[]).length>1);
+    $('lista').value=[...resto,...f.lineas].join('\n');
+    if(!V.length)decir('aviso','No he encontrado direcciones en la foto. Si la hoja sale tumbada, gírala; si no, repítela más cerca y con más luz.');
+  }catch(e){decir('aviso',e.message);if(!f.mini)FOTOS=FOTOS.filter(x=>x!==f)}
+  finally{leyendo--;$('gps').disabled=$('bCam').disabled=$('bGal').disabled=false;avance(0,'');verFotos()}
+}
+function verFotos(){
+  contar();$('fotos').replaceChildren(...FOTOS.filter(f=>f.mini).map((f,i)=>{const d=el('div','foto'),a=el('a'),m=el('img'),t=el('div');m.src=f.mini;m.alt='Foto '+(i+1)+' de la hoja';a.href=f.mini;a.target='_blank';a.append(m);const n=f.lineas?.length||0;t.append(el('b','',n===1?'1 dirección leída':n+' direcciones leídas'),el('br'),boton('Girar y releer','enl',()=>{if(!leyendo){f.giro=(f.giro+1)%4;leerFoto(f)}}),boton('Quitar','enl',()=>{if(leyendo)return;const r=lineas();(f.lineas||[]).forEach(l=>{const i=r.indexOf(l);if(i>=0)r.splice(i,1)});$('lista').value=r.join('\n');FOTOS=FOTOS.filter(x=>x!==f);verFotos()}));d.append(a,t);return d}));
+  const D=FOTOS.flatMap(f=>(f.dudas||[]).map(l=>[f,l]));$('dDud').hidden=!D.length;$('tDud').textContent='Líneas de la foto sin usar ('+D.length+')';
+  $('dudosas').replaceChildren(...D.map(([f,l])=>{const li=el('li','',l);li.append(boton('Añadir','enl',()=>{$('lista').value=[...lineas(),l].join('\n');f.dudas=f.dudas.filter(x=>x!==l);f.lineas.push(l);verFotos()}));return li}));
+}
+const nuevas=async e=>{const fs=[...e.target.files];e.target.value='';for(const file of fs){const f={file,giro:0};FOTOS.push(f);await leerFoto(f)}};
+
+/* ---------- Buscar coordenadas ---------- */
+async function pedir(u){for(let i=0;;i++){const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw Error(r.status);return await r.json()}catch(e){if(i>1)throw e;await new Promise(r=>setTimeout(r,700*(i+1)))}finally{clearTimeout(t)}}}
+function dist1(a,b){const d=[...Array(a.length+1).keys()];for(let j=1;j<=b.length;j++){let p=d[0];d[0]=j;for(let i=1;i<=a.length;i++){const q=d[i];d[i]=Math.min(d[i]+1,d[i-1]+1,p+(a[i-1]!==b[j-1]));p=q}}return d[a.length]}
+const VT=new Set(['calle','avenida','plaza','paseo','carretera']);
+async function buscar(linea,ciudad){
+  const p=leer(linea,ciudad),q=`${p.calle}${p.num?' '+p.num:''}, ${p.muni}`,k=clave(p.calle);
+  let cs;try{const u=API+'candidates?limit=15&q='+encodeURIComponent(q);cs=await pedir(u+'&municipio_filter='+encodeURIComponent(p.muni));if(!cs?.length)cs=await pedir(u)}catch{return{estado:'mal',nota:'No se pudo consultar. Revisa la conexión y vuelve a buscarla.'}}
+  const M=norm(p.muni);let mejor=null;
+  for(const c of cs||[]){
+    if(!['portal','callejero'].includes(c.type)||![c.muni,c.poblacion].some(x=>norm(x)===M||norm(x).split(' ').length>1&&norm(x).includes(M)&&M.length>4))continue;
+    const t=clave(c.address.split(/,(?=[^,]*$)/)[0]);let errores=0,falta=!k.length;
+    for(const x of k){const e=Math.min(9,...t.map(y=>dist1(x,y)));if(e>(x.length>4?2:0))falta=true;errores+=e}
+    if(falta)continue;
+    const dn=p.num==null?0:c.portalNumber==null?60:Math.abs(c.portalNumber-p.num)+((c.portalNumber-p.num)%2?.5:0);
+    const tipo=norm(p.calle).split(' ')[0]===norm(c.tip_via)?0:3;
+    const pts=errores*100+(t.length>k.length?20*(t.length-k.length):0)+tipo+dn+(p.cp&&!String(c.postalCode).includes(p.cp)?40:0);
+    if(!mejor||pts<mejor.pts)mejor={c,pts,errores,otra:t.length>k.length||VT.has(norm(p.calle).split(' ')[0])&&VT.has(norm(c.tip_via))&&tipo>0};
+  }
+  if(!mejor)return{estado:'mal',nota:`No aparece esta calle en ${p.muni}. Revisa cómo está escrita.`};
+  let{c,errores,otra}=mejor;
+  if(!c.lat){try{const f=await pedir(API+`find?type=${c.type}&id=${encodeURIComponent(c.id)}&q=${encodeURIComponent(c.address)}`);c={...c,lat:f.lat,lng:f.lng}}catch{}if(!c.lat)return{estado:'mal',nota:'La calle existe, pero falta un número para situarla.'}}
+  const r={lat:c.lat,lng:c.lng,oficial:c.address,estado:'ok',nota:''};
+  if(errores||otra)r.estado='duda',r.nota='Comprueba el nombre: se ha situado en '+c.address+'.';
+  else if(p.num==null)r.estado='duda',r.nota='Sin número: situada en un punto de la calle.';
+  else if(c.portalNumber!==p.num)r.estado='duda',r.nota=c.portalNumber==null?`No consta el número ${p.num}: situada en un punto de la calle.`:`No consta el número ${p.num}: situada en el ${c.portalNumber}.`;
+  return r;
+}
+
+/* ---------- Posición y orden ---------- */
+const metros=(a,b)=>{const r=Math.PI/180,x=Math.sin((b.lat-a.lat)*r/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin((b.lng-a.lng)*r/2)**2;return 12742000*Math.asin(Math.sqrt(x))};
+const gps=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lng:p.coords.longitude,nombre:'tu ubicación',gps:true}),e=>no(Error(e.code===1?'No hay permiso para usar tu ubicación. Actívalo en el navegador o escribe desde dónde sales.':'No se ha podido obtener tu ubicación. Prueba en un sitio abierto o escribe desde dónde sales.')),{enableHighAccuracy:true,timeout:20000,maximumAge:15000}):no(Error('Este navegador no permite usar la ubicación. Escribe desde dónde sales.')));
+function optimizar(D){ // camino abierto que empieza en 0
+  const n=D.length,L=r=>{let s=0;for(let i=1;i<r.length;i++)s+=D[r[i-1]][r[i]];return s};
+  let r=[0],q=new Set([...Array(n).keys()].slice(1));
+  while(q.size){const u=r.at(-1);let b=null;for(const x of q)if(b===null||D[u][x]<D[u][b])b=x;r.push(b);q.delete(b)}
+  let best=L(r),fin=performance.now()+1500,mej=true;
+  const probar=c=>{const l=L(c);if(l<best-1e-6){r=c;best=l;return mej=true}};
+  while(mej&&performance.now()<fin){mej=false;
+    for(let i=1;i<n&&performance.now()<fin;i++)for(let j=1;j<n;j++){
+      if(j>i)probar([...r.slice(0,i),...r.slice(i,j+1).reverse(),...r.slice(j+1)]);
+      if(j!==i){const c=r.slice(),[x]=c.splice(i,1);c.splice(j,0,x);probar(c)}}}
+  return r;
+}
+async function ordenar(){
+  const v=++vuelta,P=E.paradas.filter(p=>!p.hecha&&p.estado!=='mal'),X=[E.origen,...P];E.aprox=false;E.linea=null;
+  if(!P.length)return;
+  let T,D;
+  if(E.modo!=='ruta'){P.forEach(p=>p.m=metros(E.origen,p));[...P].sort((a,b)=>a.m-b.m).forEach((p,i)=>p.orden=i);return}
+  try{if(X.length>MAX+1)throw 0;
+    const j=await pedir(OSRM+'table/v1/driving/'+X.map(p=>p.lng.toFixed(6)+','+p.lat.toFixed(6)).join(';')+'?annotations=duration,distance');
+    if(j.code!=='Ok'||j.durations.flat().includes(null))throw 0;
+    // Coche + tramo a pie hasta el portal; si están muy cerca, directamente a pie
+    const pie=j.sources.map(s=>s.distance*1.3),V=1.2;T=[];D=[];
+    X.forEach((a,x)=>{T[x]=[];D[x]=[];X.forEach((b,y)=>{const w=metros(a,b)*1.3,cp=pie[x]+pie[y],tc=j.durations[x][y]+cp/V,dc=j.distances[x][y]+cp,andar=w<=600&&w/V<tc||w<=60;T[x][y]=andar?w/V:tc;D[x][y]=andar?w:dc})})}
+  catch{E.aprox=true;D=X.map(a=>X.map(b=>metros(a,b)*1.35));T=D.map(f=>f.map(m=>m/6))}
+  if(v!==vuelta)return;
+  const o=optimizar(T);
+  let tt=0,dd=0;o.slice(1).forEach((x,i)=>{const a=o[i],p=X[x];p.orden=i;p.m=D[a][x];p.s=T[a][x];tt+=T[o[i]][x];dd+=D[o[i]][x]});
+  E.tt=tt;E.dd=dd;
+  if(!E.aprox)try{const j=await pedir(OSRM+'route/v1/driving/'+o.map(i=>X[i].lng.toFixed(6)+','+X[i].lat.toFixed(6)).join(';')+'?overview=full&geometries=geojson');if(v===vuelta)E.linea=j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]])}catch{}
+}
+
+/* ---------- Pantalla ---------- */
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const boton=(x,c,f)=>{const b=el('button',c,x);b.type='button';b.onclick=f;return b};
+const km=m=>m<950?Math.round(m/10)*10+' m':(m/1000).toLocaleString('es',{maximumFractionDigits:1})+' km';
+const min=s=>{const m=Math.max(1,Math.round(s/60));return m<60?m+' min':Math.floor(m/60)+' h '+m%60+' min'};
+function seguir(){ // el camión sigue tu posición real
+  if(ojo!==null){navigator.geolocation.clearWatch(ojo);ojo=null}
+  if(E.gps&&navigator.geolocation)ojo=navigator.geolocation.watchPosition(p=>{pos={lat:p.coords.latitude,lng:p.coords.longitude};if(yo)yo.setLatLng([pos.lat,pos.lng])},()=>{},{enableHighAccuracy:true,maximumAge:5000});
+}
+function verHoja(){
+  const O=E.hoja||[];$('tHoja').textContent='Hoja original ('+O.length+')';
+  $('tiras').replaceChildren(...FOTOS.filter(f=>f.mini).map((f,i)=>{const a=el('a'),m=el('img');m.src=f.mini;m.alt='Foto '+(i+1)+' de la hoja';a.href=f.mini;a.target='_blank';a.append(m);return a}));
+  $('orig').replaceChildren(...O.map((o,i)=>{const p=E.paradas[o.p],li=el('li','orig');li.append(el('span','',i+1),el('span','',o.t),el('span',p.estado==='mal'?'duda':'',p.estado==='mal'?'Sin situar':p.hecha?'Hecha':'Parada '+(p.orden+1)));return li}));
+}
+function verFicha(){const o=ficha==='ord';$('pOrd').hidden=!o;$('pHoja').hidden=o;$('tOrd').setAttribute('aria-selected',o);$('tHoja').setAttribute('aria-selected',!o)}
+const decir=(id,t)=>{$(id).textContent=t;$(id).hidden=!t};
+function corregir(li,p){
+  if(li.querySelector('form'))return;const f=el('form'),i=el('input'),g=el('div','fila'),b=el('button','b p','Buscar');i.value=p.texto;i.setAttribute('aria-label','Dirección corregida');g.append(b);f.style.marginTop='.8rem';f.append(i,g);li.append(f);i.focus();
+  f.onsubmit=async e=>{e.preventDefault();if(!i.value.trim())return;b.disabled=true;b.textContent='Buscando';p.texto=i.value.trim();Object.assign(p,await buscar(p.texto,E.ciudad));await ordenar();pintar(true)};
+}
+function tarjeta(p,i){
+  const li=el('li',p.hecha?'hecha':i===0?'sig':''),d=el('div','dir'),t=el('div');
+  d.append(el('span','num',p.hecha?'✓':i+1),t);t.append(el('b','',p.texto));
+  if(p.filas?.length)t.append(el('div','det','Nº '+p.filas.join(' y ')+' en la hoja'+(p.n>1?' ('+p.n+' paquetes)':'')));
+  if(!p.hecha){if(p.nota)t.append(el('div','duda',p.nota));d.append(el('span','dist',km(p.m)));t.append(el('div','det',(E.modo==='ruta'&&i?'desde la anterior, ':'desde '+(E.origen.gps?'ti':E.origen.parada?'la última parada':'la salida')+', ')+(E.modo==='ruta'?min(p.s):'en línea recta')))}
+  li.append(d);const f=el('div','fila');
+  if(p.hecha)f.append(boton('Deshacer','b',async()=>{p.hecha=false;await ordenar();pintar()}));
+  else{const a=el('a','b'+(i?'':' p'),'Ir');a.href=`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=driving`;a.target='_blank';a.rel='noopener';a.setAttribute('aria-label','Ir a '+p.texto);
+    f.append(a,boton('Hecha','b',()=>{p.hecha=true;E.origen={lat:p.lat,lng:p.lng,nombre:p.texto,parada:true};avanzar()}));if(p.estado==='duda')f.append(boton('Corregir','b',()=>corregir(li,p)))}
+  li.append(f);return li;
+}
+async function avanzar(){pintar();await ordenar();pintar()}
+function pintar(encuadrar){
+  const v=E.paradas.filter(p=>p.estado!=='mal'),P=v.filter(p=>!p.hecha).sort((a,b)=>a.orden-b.orden),H=v.filter(p=>p.hecha),M=E.paradas.filter(p=>p.estado==='mal');
+  $('entrada').hidden=true;$('ruta').hidden=false;
+  $('tit').textContent=P.length?P.length+(P.length>1?' paradas':' parada'):M.length?'Quedan por corregir':'Ruta terminada';
+  $('res').textContent=P.length?(E.modo==='ruta'?`${km(E.dd)} y ${min(E.tt)} de recorrido, desde ${E.origen.nombre}`:`De más cerca a más lejos desde ${E.origen.nombre}`):'';
+  $('aviso2').textContent=E.aprox&&P.length?(P.length>MAX?`Más de ${MAX} paradas: distancias aproximadas.`:'Sin datos de carreteras: distancias aproximadas.'):'';
+  $('tOrd').textContent=`Ruta ordenada (${P.length})`;$('viaR').style.setProperty('--p',v.length?H.length/v.length:0);verHoja();verFicha();
+  $('mRuta').setAttribute('aria-pressed',E.modo==='ruta');$('mCerca').setAttribute('aria-pressed',E.modo!=='ruta');
+  $('malas').replaceChildren(...(M.length?[el('h2','',`Sin situar (${M.length})`)]:[]),...M.map(p=>{const li=el('li','mal');li.style.listStyle='none';li.style.marginTop='.6rem';li.append(el('b','',p.texto),el('div','duda',p.nota));const f=el('div','fila');f.append(boton('Corregir','b',()=>corregir(li,p)));li.append(f);return li}));
+  $('pend').replaceChildren(...P.map(tarjeta));$('dh').hidden=!H.length;$('th').textContent=`Hechas (${H.length})`;$('hechas').replaceChildren(...H.map(tarjeta));
+  if(window.L){
+    if(!mapa){mapa=L.map('mapa');L.tileLayer('https://www.ign.es/wmts/ign-base?layer=IGNBaseTodo&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}',{maxZoom:19,attribution:'© Instituto Geográfico Nacional'}).addTo(mapa);capa=L.featureGroup().addTo(mapa);encuadrar=true}
+    capa.clearLayers();const pin=(p,x,c)=>L.marker([p.lat,p.lng],{icon:L.divIcon({className:'pin '+c,html:String(x),iconSize:[30,30]}),zIndexOffset:c?1000:0}).addTo(capa);
+    if(E.modo==='ruta'&&P.length)L.polyline(E.linea||[E.origen,...P].map(p=>[p.lat,p.lng]),{color:'#006b52',weight:5,opacity:.8}).addTo(capa);
+    const aqui=pos||E.origen;if(!yo)yo=L.marker([aqui.lat,aqui.lng],{icon:L.divIcon({className:'yo',html:'<svg aria-hidden="true"><use href="#camion"/></svg>',iconSize:[54,54]}),zIndexOffset:2000,title:'Tu camión'}).addTo(mapa);yo.setLatLng([aqui.lat,aqui.lng]);P.forEach((p,i)=>pin(p,i+1,i?'':'s').bindPopup(el('span','',p.texto)));
+    if(encuadrar){mapa.invalidateSize();mapa.fitBounds(L.latLngBounds([yo.getLatLng()]).extend(capa.getLayers().length?capa.getBounds():yo.getLatLng()),{padding:[30,30],maxZoom:17})}
+  }
+  guardar();
+}
+$('form').onsubmit=async e=>{
+  e.preventDefault();decir('aviso','');const b=$('gps');b.disabled=true;
+  try{
+    const ciudad=$('ciudad').value.trim(),texto=$('lista').value,salida=$('salida').value.trim();
+    const u=new Map(),hoja=[];for(const l of lineas()){const p=leer(l,ciudad),c=norm(p.calle+' '+(p.num??l)+' '+p.muni);const t=l.replace(/^\s*(\d+\s*[.)]\s+|[-•*]\s*)/,'');u.has(c)?u.get(c).n++:u.set(c,{texto:t,n:1,filas:[]});u.get(c).filas.push(hoja.length+1);hoja.push({t,p:[...u.keys()].indexOf(c)})}
+    const ps=[...u.values()];if(!ps.length)throw Error('Haz una foto a la hoja o escribe al menos una dirección.');
+    decir('prog',salida?'Buscando el punto de salida…':'Obteniendo tu ubicación…');
+    let o;if(salida){const r=await buscar(salida,ciudad);if(r.estado==='mal')throw Error('Punto de salida: '+r.nota);o={lat:r.lat,lng:r.lng,nombre:salida}}else o=await gps();
+    let i=0,h=0;await Promise.all(Array.from({length:4},async()=>{while(i<ps.length){const p=ps[i++];Object.assign(p,await buscar(p.texto,ciudad));decir('prog',`Buscando direcciones: ${++h} de ${ps.length}`)}}));
+    E={ciudad,texto,salida,modo:'ruta',origen:o,paradas:ps,hoja,gps:!salida};pos=null;seguir();ficha='ord';decir('prog','Calculando el orden…');await ordenar();pintar(true);scrollTo(0,0);
+  }catch(x){decir('aviso',x.message)}finally{b.disabled=false;decir('prog','')}
+};
+const cambiar=async m=>{E.modo=m;await ordenar();pintar()};
+$('mRuta').onclick=()=>cambiar('ruta');$('mCerca').onclick=()=>cambiar('cerca');
+$('re').onclick=async()=>{const b=$('re');b.disabled=true;b.textContent='Buscando tu ubicación';try{E.origen=await gps();E.gps=true;pos=null;seguir();await ordenar();pintar(true)}catch(x){$('aviso2').textContent=x.message}finally{b.disabled=false;b.textContent='Reordenar desde aquí'}};
+const rellenar=()=>{$('ciudad').value=E.ciudad||'';$('lista').value=E.texto||'';$('salida').value=E.salida||'';contar()};
+$('bCam').onclick=()=>$('fCam').click();$('bGal').onclick=()=>$('fGal').click();$('fCam').onchange=$('fGal').onchange=nuevas;$('lista').oninput=contar;
+$('nueva').onclick=()=>{if(E.paradas.some(p=>!p.hecha)&&!confirm('Se borrará la ruta actual. ¿Empezar una hoja nueva?'))return;vuelta++;FOTOS.forEach(f=>URL.revokeObjectURL(f.mini));FOTOS=[];E={ciudad:E.ciudad,texto:'',salida:E.salida,modo:'ruta',origen:null,paradas:[]};guardar();seguir();rellenar();verFotos();$('ruta').hidden=true;$('entrada').hidden=false;scrollTo(0,0)};
+$('tOrd').onclick=()=>{ficha='ord';verFicha()};$('tHoja').onclick=()=>{ficha='hoja';verFicha()};
+$('editar').onclick=()=>{if(E.paradas.some(p=>p.hecha)&&!confirm('Si vuelves a ordenar la lista, se perderán las paradas marcadas como hechas. ¿Editar?'))return;rellenar();$('ruta').hidden=true;$('entrada').hidden=false;scrollTo(0,0)};
+try{const g=JSON.parse(localStorage.getItem('ruta-reparto'));if(g?.origen){E=g;rellenar();pintar(true);seguir()}}catch{}
+</script>
+</body></html>
